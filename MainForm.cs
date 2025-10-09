@@ -103,7 +103,7 @@ namespace FractalVisualizer
                 Location = new Point(10, 50),
                 Size = new Size(150, 45),
                 Minimum = 1,
-                Maximum = 20,
+                Maximum = 15,
                 Value = 10,
                 TickFrequency = 2
             };

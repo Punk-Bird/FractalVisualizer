@@ -15,10 +15,14 @@ namespace FractalVisualizer
         private TrackBar depthTrackBar;
         private TrackBar thicknessTrackBar;
         private TrackBar angleTrackBar;
+        private TrackBar foldsTrackBar;
+        private TrackBar foldVariationTrackBar;
         private Label depthLabel;
         private Label thicknessLabel;
         private Label angleLabel;
         private Label scaleLabel;
+        private Label foldsLabel;
+        private Label foldVariationLabel;
         private ComboBox colorComboBox;
 
         // Для управления динамическим обновлением
@@ -55,11 +59,11 @@ namespace FractalVisualizer
             fractalPictureBox.MouseUp += FractalPictureBox_MouseUp;
             fractalPictureBox.MouseWheel += FractalPictureBox_MouseWheel;
 
-            // Панель управления
+            // Панель управления (увеличиваем высоту для новых элементов)
             var controlPanel = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 120,
+                Height = 150,
                 BackColor = Color.LightGray
             };
 
@@ -154,6 +158,44 @@ namespace FractalVisualizer
                 Text = $"Угол: {angleTrackBar.Value}°"
             };
 
+            // Трекбар количества изгибов
+            foldsTrackBar = new TrackBar
+            {
+                Location = new Point(10, 100),
+                Size = new Size(150, 45),
+                Minimum = 2,
+                Maximum = 4,
+                Value = 2,
+                TickFrequency = 1
+            };
+            foldsTrackBar.Scroll += Parameter_Changed;
+
+            foldsLabel = new Label
+            {
+                Location = new Point(170, 105),
+                Size = new Size(115, 20),
+                Text = $"Изгибов за шаг: {foldsTrackBar.Value - 1}"
+            };
+
+            // Трекбар вариации углов изгибов
+            foldVariationTrackBar = new TrackBar
+            {
+                Location = new Point(280, 100),
+                Size = new Size(150, 45),
+                Minimum = 0,
+                Maximum = 45,
+                Value = 0,
+                TickFrequency = 5
+            };
+            foldVariationTrackBar.Scroll += Parameter_Changed;
+
+            foldVariationLabel = new Label
+            {
+                Location = new Point(440, 105),
+                Size = new Size(150, 20),
+                Text = $"Вариация углов: {foldVariationTrackBar.Value}°"
+            };
+
             // Выбор цвета
             colorComboBox = new ComboBox
             {
@@ -175,6 +217,8 @@ namespace FractalVisualizer
                 depthTrackBar, depthLabel,
                 thicknessTrackBar, thicknessLabel,
                 angleTrackBar, angleLabel,
+                foldsTrackBar, foldsLabel,
+                foldVariationTrackBar, foldVariationLabel,
                 colorComboBox
             });
 
@@ -219,8 +263,23 @@ namespace FractalVisualizer
         private void ResetButton_Click(object sender, EventArgs e)
         {
             dragonCurve.ResetView();
+            depthTrackBar.Value = 10;
+            thicknessTrackBar.Value = 1;
+            angleTrackBar.Value = 90;
+            foldsTrackBar.Value = 2;
+            foldVariationTrackBar.Value = 0;
             UpdateScaleLabel();
+            UpdateParameterLabels();
             GenerateDragonCurve();
+        }
+
+        private void UpdateParameterLabels()
+        {
+            depthLabel.Text = $"Глубина: {depthTrackBar.Value}";
+            thicknessLabel.Text = $"Толщина: {thicknessTrackBar.Value}";
+            angleLabel.Text = $"Угол: {angleTrackBar.Value}°";
+            foldsLabel.Text = $"Изгибов за шаг: {foldsTrackBar.Value - 1}";
+            foldVariationLabel.Text = $"Вариация углов: {foldVariationTrackBar.Value}°";
         }
 
         // Обработчики мыши для панорамирования и масштабирования
@@ -278,6 +337,13 @@ namespace FractalVisualizer
 
             dragonCurve.Angle = angleTrackBar.Value;
             angleLabel.Text = $"Угол: {angleTrackBar.Value}°";
+
+            // Новые параметры для изгибов
+            dragonCurve.FoldsPerIteration = foldsTrackBar.Value;
+            foldsLabel.Text = $"Изгибов за шаг: {foldsTrackBar.Value - 1}";
+
+            dragonCurve.FoldAngleVariation = foldVariationTrackBar.Value;
+            foldVariationLabel.Text = $"Вариация углов: {foldVariationTrackBar.Value}°";
 
             // Всегда запускаем обновление при изменении параметров
             updateTimer.Stop();

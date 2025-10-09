@@ -9,19 +9,25 @@ namespace FractalVisualizer
     {
         private DragonCurve dragonCurve;
         private PictureBox fractalPictureBox;
-        private Button generateButton;
+        private Button zoomInButton;
+        private Button zoomOutButton;
+        private Button resetButton;
         private TrackBar depthTrackBar;
         private TrackBar thicknessTrackBar;
         private TrackBar angleTrackBar;
         private Label depthLabel;
         private Label thicknessLabel;
         private Label angleLabel;
+        private Label scaleLabel;
         private ComboBox colorComboBox;
-        private CheckBox autoUpdateCheckBox;
 
         // Для управления динамическим обновлением
         private System.Windows.Forms.Timer updateTimer;
         private bool isGenerating = false;
+
+        // Для перемещения
+        private bool isPanning = false;
+        private Point lastMousePosition;
 
         public MainForm()
         {
@@ -33,7 +39,7 @@ namespace FractalVisualizer
         private void SetupControls()
         {
             this.Text = "Кривая Дракона - Фрактальный Визуализатор";
-            this.Size = new Size(900, 700);
+            this.Size = new Size(1000, 800);
             this.StartPosition = FormStartPosition.CenterScreen;
 
             // PictureBox для отображения фрактала
@@ -44,6 +50,10 @@ namespace FractalVisualizer
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Color.White
             };
+            fractalPictureBox.MouseDown += FractalPictureBox_MouseDown;
+            fractalPictureBox.MouseMove += FractalPictureBox_MouseMove;
+            fractalPictureBox.MouseUp += FractalPictureBox_MouseUp;
+            fractalPictureBox.MouseWheel += FractalPictureBox_MouseWheel;
 
             // Панель управления
             var controlPanel = new Panel
@@ -53,22 +63,38 @@ namespace FractalVisualizer
                 BackColor = Color.LightGray
             };
 
-            // Кнопка генерации
-            generateButton = new Button
+            // Кнопки масштабирования
+            zoomInButton = new Button
             {
-                Text = "Сгенерировать фрактал",
+                Text = "+",
                 Location = new Point(10, 10),
-                Size = new Size(150, 30)
+                Size = new Size(30, 30),
+                Font = new Font("Arial", 12, FontStyle.Bold)
             };
-            generateButton.Click += GenerateButton_Click;
+            zoomInButton.Click += ZoomInButton_Click;
 
-            // Чекбокс автоматического обновления
-            autoUpdateCheckBox = new CheckBox
+            zoomOutButton = new Button
             {
-                Text = "Автообновление",
-                Location = new Point(170, 15),
+                Text = "-",
+                Location = new Point(50, 10),
+                Size = new Size(30, 30),
+                Font = new Font("Arial", 12, FontStyle.Bold)
+            };
+            zoomOutButton.Click += ZoomOutButton_Click;
+
+            resetButton = new Button
+            {
+                Text = "Сброс",
+                Location = new Point(90, 10),
+                Size = new Size(60, 30)
+            };
+            resetButton.Click += ResetButton_Click;
+
+            scaleLabel = new Label
+            {
+                Location = new Point(160, 15),
                 Size = new Size(100, 20),
-                Checked = true
+                Text = "Масштаб: 100%"
             };
 
             // Трекбар глубины рекурсии
@@ -115,7 +141,7 @@ namespace FractalVisualizer
                 Location = new Point(550, 50),
                 Size = new Size(150, 45),
                 Minimum = 1,
-                Maximum = 179, // Максимум 179 чтобы избежать 180 градусов (прямая линия)
+                Maximum = 179,
                 Value = 90,
                 TickFrequency = 30
             };
@@ -131,7 +157,7 @@ namespace FractalVisualizer
             // Выбор цвета
             colorComboBox = new ComboBox
             {
-                Location = new Point(550, 15),
+                Location = new Point(820, 15),
                 Size = new Size(120, 25),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
@@ -145,7 +171,7 @@ namespace FractalVisualizer
             // Добавляем элементы на панель
             controlPanel.Controls.AddRange(new Control[]
             {
-                generateButton, autoUpdateCheckBox,
+                zoomInButton, zoomOutButton, resetButton, scaleLabel,
                 depthTrackBar, depthLabel,
                 thicknessTrackBar, thicknessLabel,
                 angleTrackBar, angleLabel,
@@ -163,16 +189,87 @@ namespace FractalVisualizer
             updateTimer.Tick += (s, e) =>
             {
                 updateTimer.Stop();
-                if (autoUpdateCheckBox.Checked && !isGenerating)
+                if (!isGenerating)
                 {
                     GenerateDragonCurve();
                 }
             };
         }
 
+        private void UpdateScaleLabel()
+        {
+            scaleLabel.Text = $"Масштаб: {(int)(dragonCurve.Scale * 100)}%";
+        }
+
+        // Обработчики масштабирования
+        private void ZoomInButton_Click(object sender, EventArgs e)
+        {
+            dragonCurve.ZoomIn();
+            UpdateScaleLabel();
+            GenerateDragonCurve();
+        }
+
+        private void ZoomOutButton_Click(object sender, EventArgs e)
+        {
+            dragonCurve.ZoomOut();
+            UpdateScaleLabel();
+            GenerateDragonCurve();
+        }
+
+        private void ResetButton_Click(object sender, EventArgs e)
+        {
+            dragonCurve.ResetView();
+            UpdateScaleLabel();
+            GenerateDragonCurve();
+        }
+
+        // Обработчики мыши для панорамирования и масштабирования
+        private void FractalPictureBox_MouseWheel(object sender, MouseEventArgs e)
+        {
+            if (e.Delta > 0)
+                dragonCurve.ZoomIn();
+            else
+                dragonCurve.ZoomOut();
+
+            UpdateScaleLabel();
+            GenerateDragonCurve();
+        }
+
+        private void FractalPictureBox_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                isPanning = true;
+                lastMousePosition = e.Location;
+                fractalPictureBox.Cursor = Cursors.SizeAll;
+            }
+        }
+
+        private void FractalPictureBox_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (isPanning)
+            {
+                float dx = e.X - lastMousePosition.X;
+                float dy = e.Y - lastMousePosition.Y;
+
+                dragonCurve.Pan(dx, dy);
+                lastMousePosition = e.Location;
+
+                GenerateDragonCurve();
+            }
+        }
+
+        private void FractalPictureBox_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                isPanning = false;
+                fractalPictureBox.Cursor = Cursors.Default;
+            }
+        }
+
         private void Parameter_Changed(object sender, EventArgs e)
         {
-            // Обновляем значения параметров
             dragonCurve.Depth = depthTrackBar.Value;
             depthLabel.Text = $"Глубина: {depthTrackBar.Value}";
 
@@ -182,17 +279,9 @@ namespace FractalVisualizer
             dragonCurve.Angle = angleTrackBar.Value;
             angleLabel.Text = $"Угол: {angleTrackBar.Value}°";
 
-            // Запускаем/перезапускаем таймер обновления
-            if (autoUpdateCheckBox.Checked)
-            {
-                updateTimer.Stop();
-                updateTimer.Start();
-            }
-        }
-
-        private void GenerateButton_Click(object sender, EventArgs e)
-        {
-            GenerateDragonCurve();
+            // Всегда запускаем обновление при изменении параметров
+            updateTimer.Stop();
+            updateTimer.Start();
         }
 
         private void GenerateDragonCurve()
@@ -202,9 +291,6 @@ namespace FractalVisualizer
             try
             {
                 isGenerating = true;
-                Cursor = Cursors.WaitCursor;
-                generateButton.Enabled = false;
-
                 var bitmap = dragonCurve.GenerateDragonCurve(
                     fractalPictureBox.Width,
                     fractalPictureBox.Height);
@@ -218,8 +304,6 @@ namespace FractalVisualizer
             }
             finally
             {
-                generateButton.Enabled = true;
-                Cursor = Cursors.Default;
                 isGenerating = false;
             }
         }
@@ -240,7 +324,7 @@ namespace FractalVisualizer
                 _ => Color.Blue
             };
 
-            if (autoUpdateCheckBox.Checked && !isGenerating)
+            if (!isGenerating)
             {
                 GenerateDragonCurve();
             }

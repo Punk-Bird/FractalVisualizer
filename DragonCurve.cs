@@ -12,6 +12,9 @@ namespace FractalVisualizer
         public Color CurveColor { get; set; } = Color.DarkBlue;
         public float LineThickness { get; set; } = 1.0f;
 
+        // Новые параметры
+        public double Angle { get; set; } = 90.0; // Угол поворота в градусах
+
         public DragonCurve()
         {
             points = new List<PointF>();
@@ -44,14 +47,20 @@ namespace FractalVisualizer
             return bitmap;
         }
 
+        // Классический алгоритм кривой Дракона
         private void GenerateDragonRecursive(PointF p1, PointF p2, int depth, int direction)
         {
             if (depth <= 0)
                 return;
 
+            // Преобразуем угол в радианы
+            double angleRad = Angle * Math.PI / 180.0;
+
+            // Классическая формула кривой Дракона с настраиваемым углом
+            // Все сегменты остаются равной длины
             PointF mid = new PointF(
-                (p1.X + p2.X) / 2 + direction * (p2.Y - p1.Y) / 2,
-                (p1.Y + p2.Y) / 2 - direction * (p2.X - p1.X) / 2
+                (float)((p1.X + p2.X) / 2 + direction * (p2.Y - p1.Y) * Math.Tan(angleRad / 2) / 2),
+                (float)((p1.Y + p2.Y) / 2 - direction * (p2.X - p1.X) * Math.Tan(angleRad / 2) / 2)
             );
 
             GenerateDragonRecursive(p1, mid, depth - 1, 1);

@@ -1,6 +1,7 @@
-using System;
+ï»¿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 namespace FractalVisualizer
 {
@@ -11,24 +12,31 @@ namespace FractalVisualizer
         private Button generateButton;
         private TrackBar depthTrackBar;
         private TrackBar thicknessTrackBar;
+        private TrackBar angleTrackBar;
         private Label depthLabel;
         private Label thicknessLabel;
+        private Label angleLabel;
         private ComboBox colorComboBox;
+        private CheckBox autoUpdateCheckBox;
+
+        // Ð”Ð»Ñ ÑƒÐ¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ñ Ð´Ð¸Ð½Ð°Ð¼Ð¸Ñ‡ÐµÑÐºÐ¸Ð¼ Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸ÐµÐ¼
+        private System.Windows.Forms.Timer updateTimer;
+        private bool isGenerating = false;
 
         public MainForm()
         {
-            InitializeComponent();
             dragonCurve = new DragonCurve();
             SetupControls();
+            SetupUpdateTimer();
         }
 
         private void SetupControls()
         {
-            this.Text = "Êðèâàÿ Äðàêîíà - Ôðàêòàëüíûé Âèçóàëèçàòîð";
+            this.Text = "ÐšÑ€Ð¸Ð²Ð°Ñ Ð”Ñ€Ð°ÐºÐ¾Ð½Ð° - Ð¤Ñ€Ð°ÐºÑ‚Ð°Ð»ÑŒÐ½Ñ‹Ð¹ Ð’Ð¸Ð·ÑƒÐ°Ð»Ð¸Ð·Ð°Ñ‚Ð¾Ñ€";
             this.Size = new Size(900, 700);
             this.StartPosition = FormStartPosition.CenterScreen;
 
-            // PictureBox äëÿ îòîáðàæåíèÿ ôðàêòàëà
+            // PictureBox Ð´Ð»Ñ Ð¾Ñ‚Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ Ñ„Ñ€Ð°ÐºÑ‚Ð°Ð»Ð°
             fractalPictureBox = new PictureBox
             {
                 Dock = DockStyle.Fill,
@@ -37,7 +45,7 @@ namespace FractalVisualizer
                 BackColor = Color.White
             };
 
-            // Ïàíåëü óïðàâëåíèÿ
+            // ÐŸÐ°Ð½ÐµÐ»ÑŒ ÑƒÐ¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ñ
             var controlPanel = new Panel
             {
                 Dock = DockStyle.Top,
@@ -45,73 +53,141 @@ namespace FractalVisualizer
                 BackColor = Color.LightGray
             };
 
-            // Êíîïêà ãåíåðàöèè
+            // ÐšÐ½Ð¾Ð¿ÐºÐ° Ð³ÐµÐ½ÐµÑ€Ð°Ñ†Ð¸Ð¸
             generateButton = new Button
             {
-                Text = "Ñãåíåðèðîâàòü ôðàêòàë",
+                Text = "Ð¡Ð³ÐµÐ½ÐµÑ€Ð¸Ñ€Ð¾Ð²Ð°Ñ‚ÑŒ Ñ„Ñ€Ð°ÐºÑ‚Ð°Ð»",
                 Location = new Point(10, 10),
                 Size = new Size(150, 30)
             };
             generateButton.Click += GenerateButton_Click;
 
-            // Òðåêáàð ãëóáèíû ðåêóðñèè
+            // Ð§ÐµÐºÐ±Ð¾ÐºÑ Ð°Ð²Ñ‚Ð¾Ð¼Ð°Ñ‚Ð¸Ñ‡ÐµÑÐºÐ¾Ð³Ð¾ Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ñ
+            autoUpdateCheckBox = new CheckBox
+            {
+                Text = "ÐÐ²Ñ‚Ð¾Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ðµ",
+                Location = new Point(170, 15),
+                Size = new Size(100, 20),
+                Checked = true
+            };
+
+            // Ð¢Ñ€ÐµÐºÐ±Ð°Ñ€ Ð³Ð»ÑƒÐ±Ð¸Ð½Ñ‹ Ñ€ÐµÐºÑƒÑ€ÑÐ¸Ð¸
             depthTrackBar = new TrackBar
             {
                 Location = new Point(10, 50),
                 Size = new Size(150, 45),
                 Minimum = 1,
-                Maximum = 15,
+                Maximum = 20,
                 Value = 10,
-                TickFrequency = 1
+                TickFrequency = 2
             };
-            depthTrackBar.Scroll += DepthTrackBar_Scroll;
+            depthTrackBar.Scroll += Parameter_Changed;
 
             depthLabel = new Label
             {
                 Location = new Point(170, 55),
                 Size = new Size(100, 20),
-                Text = $"Ãëóáèíà: {depthTrackBar.Value}"
+                Text = $"Ð“Ð»ÑƒÐ±Ð¸Ð½Ð°: {depthTrackBar.Value}"
             };
 
-            // Òðåêáàð òîëùèíû ëèíèè
+            // Ð¢Ñ€ÐµÐºÐ±Ð°Ñ€ Ñ‚Ð¾Ð»Ñ‰Ð¸Ð½Ñ‹ Ð»Ð¸Ð½Ð¸Ð¸
             thicknessTrackBar = new TrackBar
             {
-                Location = new Point(250, 50),
+                Location = new Point(280, 50),
                 Size = new Size(150, 45),
                 Minimum = 1,
-                Maximum = 5,
+                Maximum = 10,
                 Value = 1,
                 TickFrequency = 1
             };
-            thicknessTrackBar.Scroll += ThicknessTrackBar_Scroll;
+            thicknessTrackBar.Scroll += Parameter_Changed;
 
             thicknessLabel = new Label
             {
-                Location = new Point(410, 55),
+                Location = new Point(440, 55),
                 Size = new Size(100, 20),
-                Text = $"Òîëùèíà: {thicknessTrackBar.Value}"
+                Text = $"Ð¢Ð¾Ð»Ñ‰Ð¸Ð½Ð°: {thicknessTrackBar.Value}"
             };
 
-            // Âûáîð öâåòà
+            // Ð¢Ñ€ÐµÐºÐ±Ð°Ñ€ ÑƒÐ³Ð»Ð° Ð¿Ð¾Ð²Ð¾Ñ€Ð¾Ñ‚Ð°
+            angleTrackBar = new TrackBar
+            {
+                Location = new Point(550, 50),
+                Size = new Size(150, 45),
+                Minimum = 1,
+                Maximum = 179, // ÐœÐ°ÐºÑÐ¸Ð¼ÑƒÐ¼ 179 Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ð¸Ð·Ð±ÐµÐ¶Ð°Ñ‚ÑŒ 180 Ð³Ñ€Ð°Ð´ÑƒÑÐ¾Ð² (Ð¿Ñ€ÑÐ¼Ð°Ñ Ð»Ð¸Ð½Ð¸Ñ)
+                Value = 90,
+                TickFrequency = 30
+            };
+            angleTrackBar.Scroll += Parameter_Changed;
+
+            angleLabel = new Label
+            {
+                Location = new Point(710, 55),
+                Size = new Size(100, 20),
+                Text = $"Ð£Ð³Ð¾Ð»: {angleTrackBar.Value}Â°"
+            };
+
+            // Ð’Ñ‹Ð±Ð¾Ñ€ Ñ†Ð²ÐµÑ‚Ð°
             colorComboBox = new ComboBox
             {
-                Location = new Point(500, 15),
+                Location = new Point(550, 15),
                 Size = new Size(120, 25),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
-            colorComboBox.Items.AddRange(new object[] { "Ñèíèé", "Êðàñíûé", "Çåëåíûé", "Ôèîëåòîâûé", "Îðàíæåâûé" });
+            colorComboBox.Items.AddRange(new object[] {
+                "Ð¡Ð¸Ð½Ð¸Ð¹", "ÐšÑ€Ð°ÑÐ½Ñ‹Ð¹", "Ð—ÐµÐ»ÐµÐ½Ñ‹Ð¹", "Ð¤Ð¸Ð¾Ð»ÐµÑ‚Ð¾Ð²Ñ‹Ð¹", "ÐžÑ€Ð°Ð½Ð¶ÐµÐ²Ñ‹Ð¹",
+                "Ð¢ÐµÐ¼Ð½Ð¾-ÑÐ¸Ð½Ð¸Ð¹", "Ð¢ÐµÐ¼Ð½Ð¾-ÐºÑ€Ð°ÑÐ½Ñ‹Ð¹", "Ð¢ÐµÐ¼Ð½Ð¾-Ð·ÐµÐ»ÐµÐ½Ñ‹Ð¹", "Ð§ÐµÑ€Ð½Ñ‹Ð¹"
+            });
             colorComboBox.SelectedIndex = 0;
             colorComboBox.SelectedIndexChanged += ColorComboBox_SelectedIndexChanged;
 
-            // Äîáàâëÿåì ýëåìåíòû íà ïàíåëü
+            // Ð”Ð¾Ð±Ð°Ð²Ð»ÑÐµÐ¼ ÑÐ»ÐµÐ¼ÐµÐ½Ñ‚Ñ‹ Ð½Ð° Ð¿Ð°Ð½ÐµÐ»ÑŒ
             controlPanel.Controls.AddRange(new Control[]
             {
-                generateButton, depthTrackBar, depthLabel,
-                thicknessTrackBar, thicknessLabel, colorComboBox
+                generateButton, autoUpdateCheckBox,
+                depthTrackBar, depthLabel,
+                thicknessTrackBar, thicknessLabel,
+                angleTrackBar, angleLabel,
+                colorComboBox
             });
 
             this.Controls.Add(fractalPictureBox);
             this.Controls.Add(controlPanel);
+        }
+
+        private void SetupUpdateTimer()
+        {
+            updateTimer = new System.Windows.Forms.Timer();
+            updateTimer.Interval = 300;
+            updateTimer.Tick += (s, e) =>
+            {
+                updateTimer.Stop();
+                if (autoUpdateCheckBox.Checked && !isGenerating)
+                {
+                    GenerateDragonCurve();
+                }
+            };
+        }
+
+        private void Parameter_Changed(object sender, EventArgs e)
+        {
+            // ÐžÐ±Ð½Ð¾Ð²Ð»ÑÐµÐ¼ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ñ Ð¿Ð°Ñ€Ð°Ð¼ÐµÑ‚Ñ€Ð¾Ð²
+            dragonCurve.Depth = depthTrackBar.Value;
+            depthLabel.Text = $"Ð“Ð»ÑƒÐ±Ð¸Ð½Ð°: {depthTrackBar.Value}";
+
+            dragonCurve.LineThickness = thicknessTrackBar.Value;
+            thicknessLabel.Text = $"Ð¢Ð¾Ð»Ñ‰Ð¸Ð½Ð°: {thicknessTrackBar.Value}";
+
+            dragonCurve.Angle = angleTrackBar.Value;
+            angleLabel.Text = $"Ð£Ð³Ð¾Ð»: {angleTrackBar.Value}Â°";
+
+            // Ð—Ð°Ð¿ÑƒÑÐºÐ°ÐµÐ¼/Ð¿ÐµÑ€ÐµÐ·Ð°Ð¿ÑƒÑÐºÐ°ÐµÐ¼ Ñ‚Ð°Ð¹Ð¼ÐµÑ€ Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ñ
+            if (autoUpdateCheckBox.Checked)
+            {
+                updateTimer.Stop();
+                updateTimer.Start();
+            }
         }
 
         private void GenerateButton_Click(object sender, EventArgs e)
@@ -121,8 +197,11 @@ namespace FractalVisualizer
 
         private void GenerateDragonCurve()
         {
+            if (isGenerating) return;
+
             try
             {
+                isGenerating = true;
                 Cursor = Cursors.WaitCursor;
                 generateButton.Enabled = false;
 
@@ -134,26 +213,15 @@ namespace FractalVisualizer
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Îøèáêà ãåíåðàöèè: {ex.Message}", "Îøèáêà",
+                MessageBox.Show($"ÐžÑˆÐ¸Ð±ÐºÐ° Ð³ÐµÐ½ÐµÑ€Ð°Ñ†Ð¸Ð¸: {ex.Message}", "ÐžÑˆÐ¸Ð±ÐºÐ°",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
                 generateButton.Enabled = true;
                 Cursor = Cursors.Default;
+                isGenerating = false;
             }
-        }
-
-        private void DepthTrackBar_Scroll(object sender, EventArgs e)
-        {
-            dragonCurve.Depth = depthTrackBar.Value;
-            depthLabel.Text = $"Ãëóáèíà: {depthTrackBar.Value}";
-        }
-
-        private void ThicknessTrackBar_Scroll(object sender, EventArgs e)
-        {
-            dragonCurve.LineThickness = thicknessTrackBar.Value;
-            thicknessLabel.Text = $"Òîëùèíà: {thicknessTrackBar.Value}";
         }
 
         private void ColorComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -165,8 +233,32 @@ namespace FractalVisualizer
                 2 => Color.Green,
                 3 => Color.Purple,
                 4 => Color.Orange,
+                5 => Color.DarkBlue,
+                6 => Color.DarkRed,
+                7 => Color.DarkGreen,
+                8 => Color.Black,
                 _ => Color.Blue
             };
+
+            if (autoUpdateCheckBox.Checked && !isGenerating)
+            {
+                GenerateDragonCurve();
+            }
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            GenerateDragonCurve();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                updateTimer?.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }
